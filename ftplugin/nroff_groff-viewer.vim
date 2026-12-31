@@ -173,14 +173,28 @@ endfunction
 if (! exists("no_plugin_maps") || ! no_plugin_maps) &&
       \ (! exists("g:groffviewer_no_mappings") ||
       \ ! g:groffviewer_no_mappings)
-  nnoremap <localleader>o :call OpenViewer(g:groffviewer_options, g:groffviewer_default)<CR>
-  nnoremap <localleader>p :call PrintPS(g:groffviewer_options)<CR>
-  nnoremap <localleader>wc :echom CountWords()<CR>
+  nnoremap <buffer> <localleader>o :call OpenViewer(g:groffviewer_options, g:groffviewer_default)<CR>
+  nnoremap <buffer> <localleader>p :call PrintPS(g:groffviewer_options)<CR>
+  nnoremap <buffer> <localleader>wc :echom CountWords()<CR>
 endif
+
+" Remove only our mappings when a buffer is reused for another filetype.
+function! s:UndoGroffViewer()
+  for l:key in ['o', 'p', 'wc']
+    let l:lhs = '<localleader>' . l:key
+    let l:map = maparg(l:lhs, 'n', 0, 1)
+    if get(l:map, 'buffer', 0) && '<SNR>' . l:map.sid . '_' ==# expand('<SID>')
+      execute 'nunmap <buffer> ' . l:lhs
+    endif
+  endfor
+  unlet! b:did_ftplugin_groff_viewer b:tempName
+  autocmd! savetemp FileType,BufWritePost <buffer>
+endfunction
 
 " Runs SaveTempPS on user :w command
 augroup savetemp
-  autocmd! * <buffer>
+  autocmd! FileType,BufWritePost <buffer>
+  autocmd FileType <buffer> if &l:filetype !=# 'nroff' | call <SID>UndoGroffViewer() | endif
   autocmd BufWritePost <buffer> call s:SaveTempPS(g:groffviewer_options)
 augroup end
 
